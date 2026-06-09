@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CBT UAS Sistem & Kendali Otomatis</title>
+<style>
+:root{--p:#1e3a8a;--a:#2563eb;--bg:#f4f7fb;--card:#fff;}
+*{box-sizing:border-box}
+body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:var(--bg);color:#222}
+.header{background:linear-gradient(135deg,var(--p),var(--a));color:#fff;padding:20px;text-align:center}
+.container{max-width:1200px;margin:auto;padding:15px}
+.grid{display:grid;grid-template-columns:300px 1fr;gap:15px}
+.card{background:var(--card);border-radius:16px;padding:15px;box-shadow:0 4px 15px rgba(0,0,0,.08)}
+input[type=text]{width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin:5px 0 10px}
+#timer{font-size:32px;font-weight:700;text-align:center;color:#b91c1c}
+.progress{height:12px;background:#ddd;border-radius:10px;overflow:hidden}
+.bar{height:100%;width:0;background:#22c55e}
+.nav{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
+.nav button{border:none;border-radius:8px;padding:8px;background:#e5e7eb}
+.q{display:none}
+.q.active{display:block}
+.opt{display:block;padding:10px;border:1px solid #ddd;border-radius:10px;margin:8px 0;cursor:pointer}
+.opt:hover{background:#eff6ff}
+.action{background:#16a34a;color:#fff;border:none;padding:12px 18px;border-radius:10px;font-size:16px}
+.warn{background:#fef3c7;padding:10px;border-radius:10px}
+.result{background:#ecfdf5;padding:15px;border-radius:12px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="header">
+<h1>UJIAN AKHIR SEMESTER</h1>
+<h2>SISTEM & KENDALI OTOMATIS</h2>
+<p>Politeknik Negeri Sriwijaya</p>
+</div>
+
+<div class="container">
+<div class="grid">
+<div class="card">
+<h3>Identitas Mahasiswa</h3>
+<input id="nama" placeholder="Nama">
+<input id="nim" placeholder="NIM">
+<input id="kelas" placeholder="Kelas">
+
+<div id="timer">90:00</div>
+
+<h4>Progress</h4>
+<div class="progress"><div class="bar" id="bar"></div></div>
+<p id="progressText">0/20 soal dijawab</p>
+
+<div class="warn">⚠ Keluar dari halaman dapat menyebabkan auto submit pada browser yang mendukung deteksi fokus.</div>
+
+<h4>Navigasi Soal</h4>
+<div class="nav" id="nav"></div>
+
+<br>
+<button class="action" onclick="finishExam()">Selesai Ujian</button>
+</div>
+
+<div class="card">
+<div id="questions"></div>
+<div id="hasil"></div>
+</div>
+</div>
+</div>
+
+<script>
+const questions=[
+["Sistem kendali tanpa umpan balik disebut","Open Loop",["Closed Loop","Open Loop","Adaptive","Servo"]],
+["Contoh sistem kendali tertutup","AC ruangan",["Lampu timer","Mesin cuci manual","AC ruangan","Conveyor ON-OFF"]],
+["Tujuan feedback","Perkecil error",["Kurangi biaya","Perbesar error","Perkecil error","Kurangi daya"]],
+["Sensor temperatur industri","Thermocouple",["Encoder","Thermocouple","LVDT","Load Cell"]],
+["Besaran tekanan","Bar",["Bar","Volt","Ampere","Nm"]],
+["Sensor level digunakan untuk","Ketinggian fluida",["Kecepatan","Posisi","Ketinggian fluida","Temperatur"]],
+["Encoder mengukur","Kecepatan dan posisi",["Tekanan","Kecepatan dan posisi","Temperatur","Berat"]],
+["Otak sistem kendali","Controller",["Sensor","Aktuator","Controller","Plant"]],
+["Aktuator berfungsi","Mengubah sinyal menjadi aksi fisik",["Mengubah sinyal menjadi aksi fisik","Mengukur","Menyimpan","Menampilkan"]],
+["PLC singkatan dari","Programmable Logic Controller",["Process Logic","Programmable Logic Controller","Program Ladder","Power Logic"]],
+["Keuntungan PLC","Mudah diprogram",["Banyak kabel","Sulit modifikasi","Mudah diprogram","Tanpa listrik"]],
+["Bahasa PLC umum","Ladder Diagram",["Python","Ladder Diagram","Java","Matlab"]],
+["Modul penerima sensor","Input",["Output","CPU","Input","HMI"]],
+["Timer PLC untuk","Waktu tunda",["Tekanan","Waktu tunda","Kecepatan","Suhu"]],
+["Relay adalah","Saklar elektromagnetik",["Sensor","Penguat","Saklar elektromagnetik","Level"]],
+["Thermal overload relay","Lindungi motor",["Ukur suhu","Lindungi motor","Ukur arus","Atur tegangan"]],
+["Kontaktor magnet","Kendalikan beban besar",["Ukur tekanan","Kendalikan beban besar","Ukur suhu","Ukur level"]],
+["Troubleshooting awal PLC","Cek indikator dan daya",["Ganti CPU","Cek indikator dan daya","Hapus program","Ganti modul"]],
+["Diagram tangga PLC","Ladder Diagram",["Flowchart","Block","Ladder Diagram","Wiring"]],
+["Commissioning bertujuan","Menguji sistem sesuai desain",["Gambar kerja","Menguji sistem sesuai desain","Hitung biaya","Beli komponen"]]
+];
+
+function shuffle(a){return a.sort(()=>Math.random()-0.5)}
+const exam=shuffle([...questions]);
+let submitted=false,current=0,violations=0;
+
+const qDiv=document.getElementById('questions');
+const nav=document.getElementById('nav');
+
+exam.forEach((q,i)=>{
+ let ops=shuffle([...q[2]]);
+ let h=`<div class='q ${i==0?'active':''}' id='q${i}'><h3>Soal ${i+1}</h3><p>${q[0]}</p>`;
+ ops.forEach(o=>h+=`<label class='opt'><input type='radio' name='s${i}' value='${o}' onchange='updateProgress()'> ${o}</label>`);
+ h+='</div>';
+ qDiv.innerHTML+=h;
+ nav.innerHTML+=`<button onclick='showQ(${i})'>${i+1}</button>`;
+});
+
+function showQ(i){
+ document.querySelectorAll('.q').forEach(x=>x.classList.remove('active'));
+ document.getElementById('q'+i).classList.add('active');
+ current=i;
+}
+
+function updateProgress(){
+ let ans=0;
+ exam.forEach((q,i)=>{ if(document.querySelector(`input[name=s${i}]:checked`)) ans++; });
+ document.getElementById('progressText').innerText=`${ans}/${exam.length} soal dijawab`;
+ document.getElementById('bar').style.width=(ans/exam.length*100)+'%';
+}
+
+let t=5400;
+const timer=setInterval(()=>{
+ let m=Math.floor(t/60),s=t%60;
+ document.getElementById('timer').innerText=String(m).padStart(2,'0')+":"+String(s).padStart(2,'0');
+ if(t<600) document.getElementById('timer').style.color='red';
+ t--;
+ if(t<0) finishExam(true,'Waktu habis');
+},1000);
+
+function finishExam(auto=false,reason=''){
+ if(submitted) return;
+ submitted=true;
+ clearInterval(timer);
+ let benar=0;
+ exam.forEach((q,i)=>{
+   let a=document.querySelector(`input[name=s${i}]:checked`);
+   if(a && a.value===q[1]) benar++;
+ });
+ let nilai=Math.round(benar/exam.length*100);
+ document.getElementById('hasil').innerHTML=`<div class='result'>
+ <h2>${auto?'AUTO SUBMIT':'HASIL UJIAN'}</h2>
+ <p><b>Nama:</b> ${nama.value}</p>
+ <p><b>NIM:</b> ${nim.value}</p>
+ <p><b>Kelas:</b> ${kelas.value}</p>
+ <p><b>Benar:</b> ${benar}/${exam.length}</p>
+ <p><b>Nilai:</b> ${nilai}</p>
+ <p>${reason}</p>
+ </div>`;
+}
+
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden && !submitted){
+  violations++;
+  finishExam(true,'Keluar dari halaman terdeteksi');
+ }
+});
+</script>
+</body>
+</html>
